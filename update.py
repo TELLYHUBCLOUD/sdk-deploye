@@ -13,7 +13,7 @@ from logging import (
 from os import path, remove, environ, name as osname
 from pymongo.mongo_client import MongoClient
 from pymongo.server_api import ServerApi
-from subprocess import run as srun
+from subprocess import run as srun, call as scall
 
 getLogger("pymongo").setLevel(ERROR)
 
@@ -102,31 +102,24 @@ if UPSTREAM_REPO:
     try:
         srun(["git", "init", "-q"], check=True)
         srun(
-            ["git", "config", "--local", "user.email", "bot@tellyhouse.com"],
+            ["git", "config", "--global", "user.email", "bot@tellyhouse.com"],
             check=True,
         )
-        srun(["git", "config", "--local", "user.name", "TellYBot"], check=True)
+        srun(["git", "config", "--global", "user.name", "TellYBot"], check=True)
         srun(["git", "remote", "add", "origin", UPSTREAM_REPO], check=True)
 
-        # Fetch only the requested branch. The base image runs as non-root;
-        # failures are non-fatal and the current checkout is kept intact.
-        fetch_res = srun(
-            ["git", "fetch", "origin", UPSTREAM_BRANCH, "-q"],
-            env=update_env,
-        )
+        # Fetch attempt
+        fetch_res = srun(["git", "fetch", "origin", "-q"], env=update_env)
 
         if fetch_res.returncode == 0:
-            reset_res = srun(
-                ["git", "reset", "--hard", "FETCH_HEAD", "-q"],
-                env=update_env,
+            srun(
+                ["git", "reset", "--hard", f"origin/{UPSTREAM_BRANCH}", "-q"],
+                check=True,
             )
-            if reset_res.returncode == 0:
-                log_info("Successfully updated with latest code!")
-            else:
-                log_error("Fetched upstream but could not reset the working tree; continuing with current code.")
+            log_info("Successfully updated with latest code!")
         else:
             log_error(
-                "Failed to fetch from Upstream. Check repository access, token, branch, or repo URL."
+                "Failed to fetch from Upstream. Incorrect token, branch, or repo URL?"
             )
             log_info("Continuing with existing code...")
     except Exception as e:
@@ -142,9 +135,7 @@ if UPSTREAM_REPO:
     log_info(f"UPSTREAM_REPO: {sanitized_repo} | UPSTREAM_BRANCH: {UPSTREAM_BRANCH}")
 
 
-# Dependencies are pinned and installed during the Docker build. Avoid
-# mutating the runtime environment on every container start. Package upgrades
-# should be done by changing requirements.txt and rebuilding the image.
-UPDATE_PKGS = config_file.get("UPDATE_PKGS", "False")
-if (isinstance(UPDATE_PKGS, str) and UPDATE_PKGS.lower() == "true") or UPDATE_PKGS is True:
-    log_info("UPDATE_PKGS=true was requested, but runtime package upgrades are disabled in Docker mode; rebuild the image to change dependencies.")
+UPDATE_PKGS = config_file.get("UPDATE_PKGS", "True")
+if (isinstance(UPDATE_PKGS, str) and UPDATE_PKGS.lower() == "true") or UPDATE_PKGS:
+    scall("uv pip install -U -r requirements.txt", shell=True)
+    log_info("Successfully Updated all the Packages !")
