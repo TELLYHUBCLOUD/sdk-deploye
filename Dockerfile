@@ -1,4 +1,5 @@
 FROM tellyhubcloud/telly-wzml:latest
+ENV PYTHON_JIT=0
 
 WORKDIR /usr/src/app
 RUN chmod 777 /usr/src/app
