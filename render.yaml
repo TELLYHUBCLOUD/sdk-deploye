@@ -1,8 +1,0 @@
-
-services:
-  - type: web
-    name: telly-mirror
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
